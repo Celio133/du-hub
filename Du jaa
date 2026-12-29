@@ -206,7 +206,7 @@ local KEY = "Yunxilover69"
 local function openHub()
 -- เปิดหน้าต่าง
 local window = UI:CreateWindow("Hyd's Hub")
-local main = window:CreateTab("Home")
+local main = window:CreateTab("Speed glitch")
 main:AddButton("Speed Glitch v.1", function()
     -- LocalScript inside StarterPlayerScripts
 -- R = toggle weight/flick, Y = toggle high jump
@@ -425,6 +425,250 @@ UserInputService.InputBegan:Connect(function(input, gp)
 end)
     print("ทำงานแล้ว")
 end)
+
+print("MyUI โหลดสำเร็จ")
+end
+local main = window:CreateTab("gun sound")
+main:AddButton("old gun sound V.2", function()
+    local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+
+-- CONFIGURATION
+local SOUND_ID = "rbxassetid://94187627942382"
+local TARGET_TOOL_NAME = "Gun"
+local COOLDOWN_DURATION = 5 -- Seconds to keep stopping animations after unequip
+
+-- SETUP SOUND
+local actionSound = Instance.new("Sound")
+actionSound.SoundId = SOUND_ID
+actionSound.Volume = 1
+actionSound.Parent = SoundService
+
+--------------------------------------------------
+-- CORE LOGIC
+--------------------------------------------------
+
+local function setupGunSystem(character)
+    local humanoid = character:WaitForChild("Humanoid", 10)
+    local animator = humanoid and humanoid:WaitForChild("Animator", 10)
+    
+    -- Track when the gun was last put away
+    local lastUnequippedTime = 0
+
+    -- 1. ANIMATION STOPPER LOGIC
+    if animator then
+        animator.AnimationPlayed:Connect(function(track)
+            local tool = character:FindFirstChildOfClass("Tool")
+            local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
+            
+            -- Calculate how long it has been since we unequipped
+            local timeSinceUnequip = tick() - lastUnequippedTime
+            local withinCooldown = timeSinceUnequip <= COOLDOWN_DURATION
+
+            -- Stop animation if holding the gun OR if we are within the 5s window
+            if isHoldingGun or withinCooldown then
+                if track.Priority == Enum.AnimationPriority.Action then
+                    track:Stop()
+                end
+            end
+        end)
+    end
+
+    -- 2. SOUND EFFECT & TIMESTAMP LOGIC
+    character.ChildAdded:Connect(function(child)
+        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
+            actionSound:Play()
+        end
+    end)
+
+    character.ChildRemoved:Connect(function(child)
+        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
+            actionSound:Play()
+            -- Update the timestamp the moment the gun is unequipped
+            lastUnequippedTime = tick()
+        end
+    end)
+end
+
+--------------------------------------------------
+-- INITIALIZATION
+--------------------------------------------------
+
+if player.Character then
+    setupGunSystem(player.Character)
+end
+
+player.CharacterAdded:Connect(setupGunSystem)
+    print("ทำงานแล้ว")
+end)
+main:AddButton("old gun sound", function()
+    local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+
+-- CONFIGURATION
+local SOUND_ID = "rbxassetid://6968135315"
+local TARGET_TOOL_NAME = "Gun"
+local COOLDOWN_DURATION = 5 -- Seconds to keep stopping animations after unequip
+
+-- SETUP SOUND
+local actionSound = Instance.new("Sound")
+actionSound.SoundId = SOUND_ID
+actionSound.Volume = 1
+actionSound.Parent = SoundService
+
+--------------------------------------------------
+-- CORE LOGIC
+--------------------------------------------------
+
+local function setupGunSystem(character)
+    local humanoid = character:WaitForChild("Humanoid", 10)
+    local animator = humanoid and humanoid:WaitForChild("Animator", 10)
+    
+    -- Track when the gun was last put away
+    local lastUnequippedTime = 0
+
+    -- 1. ANIMATION STOPPER LOGIC
+    if animator then
+        animator.AnimationPlayed:Connect(function(track)
+            local tool = character:FindFirstChildOfClass("Tool")
+            local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
+            
+            -- Calculate how long it has been since we unequipped
+            local timeSinceUnequip = tick() - lastUnequippedTime
+            local withinCooldown = timeSinceUnequip <= COOLDOWN_DURATION
+
+            -- Stop animation if holding the gun OR if we are within the 5s window
+            if isHoldingGun or withinCooldown then
+                if track.Priority == Enum.AnimationPriority.Action then
+                    track:Stop()
+                end
+            end
+        end)
+    end
+
+    -- 2. SOUND EFFECT & TIMESTAMP LOGIC
+    character.ChildAdded:Connect(function(child)
+        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
+            actionSound:Play()
+        end
+    end)
+
+    character.ChildRemoved:Connect(function(child)
+        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
+            actionSound:Play()
+            -- Update the timestamp the moment the gun is unequipped
+            lastUnequippedTime = tick()
+        end
+    end)
+end
+
+--------------------------------------------------
+-- INITIALIZATION
+--------------------------------------------------
+
+if player.Character then
+    setupGunSystem(player.Character)
+end
+
+player.CharacterAdded:Connect(setupGunSystem)
+    print("ทำงานแล้ว")
+end)
+
+local main = window:CreateTab("Animetion")
+main:AddButton("old knife throwing", function()
+	-- // Sleight Single Freeze (No GUI) \\ --
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+-- Dialed-in values
+getgenv().ThrowDelay = 0.06 
+local FREEZE_DURATION = 0.4 
+getgenv().IsFreezing = false -- GLOBAL DEBOUNCE
+
+-----------------------------------------
+-- FRAME-PERFECT (SINGLE FREEZE ONLY)
+-----------------------------------------
+if getgenv().AnimConnection then
+    getgenv().AnimConnection:Disconnect()
+end
+
+local function setupAnimationCatcher(character)
+    local humanoid = character:WaitForChild("Humanoid", 5)
+    if not humanoid then return end
+    
+    local animator = humanoid:WaitForChild("Animator", 5)
+    if not animator then return end
+
+    getgenv().AnimConnection = animator.AnimationPlayed:Connect(function(track)
+        local animName = string.lower(track.Animation.Name)
+        
+        -- Trigger only on throw/sleight, ignore charges
+        if (string.find(animName, "throw") or string.find(animName, "sleight")) and not string.find(animName, "charge") then
+            
+            local tool = character:FindFirstChildOfClass("Tool")
+            if tool then
+                local tName = string.lower(tool.Name)
+                -- Ignore non-knife items
+                if string.find(tName, "toy") or string.find(tName, "radio") or string.find(tName, "teddy") or string.find(tName, "boombox") or string.find(tName, "balloon") or string.find(tName, "pizza") then
+                    return 
+                end
+            end
+            
+            local connection
+            connection = RunService.Heartbeat:Connect(function()
+                if not track.IsPlaying then
+                    connection:Disconnect()
+                    return
+                end
+
+                -- STRICT DEBOUNCE: Catches the 0.06 mark and completely locks out other tracks
+                if track.TimePosition >= getgenv().ThrowDelay and not getgenv().IsFreezing then
+                    getgenv().IsFreezing = true
+                    
+                    track:AdjustWeight(1) 
+                    track:AdjustSpeed(0) 
+                    
+                    task.spawn(function()
+                        task.wait(FREEZE_DURATION)
+                        track:AdjustSpeed(1) 
+                        
+                        -- Cooldown to prevent secondary delayed freezes
+                        task.wait(1) 
+                        getgenv().IsFreezing = false
+                    end)
+                    
+                    connection:Disconnect()
+                end
+            end)
+            
+            track.Stopped:Connect(function()
+                if connection then
+                    connection:Disconnect()
+                end
+            end)
+        end
+    end)
+end
+
+if LocalPlayer.Character then
+    setupAnimationCatcher(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(setupAnimationCatcher)
+    print("ทำงานแล้ว")
+end)
+
+main:AddButton("old animetion", function()
+    game.Workspace.Retargeting = Enum.AnimatorRetargetingMode.Disabled
+    print("ทำงานแล้ว")
+end)
+local main = window:CreateTab("anti fling")
 main:AddButton("anti fling", function()
     local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -542,244 +786,6 @@ RunService.Heartbeat:Connect(function()
 end)
     print("ทำงานแล้ว")
 end)
-main:AddButton("old gun sound", function()
-    local Players = game:GetService("Players")
-local SoundService = game:GetService("SoundService")
-
-local player = Players.LocalPlayer
-
--- CONFIGURATION
-local SOUND_ID = "rbxassetid://6968135315"
-local TARGET_TOOL_NAME = "Gun"
-local COOLDOWN_DURATION = 5 -- Seconds to keep stopping animations after unequip
-
--- SETUP SOUND
-local actionSound = Instance.new("Sound")
-actionSound.SoundId = SOUND_ID
-actionSound.Volume = 1
-actionSound.Parent = SoundService
-
---------------------------------------------------
--- CORE LOGIC
---------------------------------------------------
-
-local function setupGunSystem(character)
-    local humanoid = character:WaitForChild("Humanoid", 10)
-    local animator = humanoid and humanoid:WaitForChild("Animator", 10)
-    
-    -- Track when the gun was last put away
-    local lastUnequippedTime = 0
-
-    -- 1. ANIMATION STOPPER LOGIC
-    if animator then
-        animator.AnimationPlayed:Connect(function(track)
-            local tool = character:FindFirstChildOfClass("Tool")
-            local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
-            
-            -- Calculate how long it has been since we unequipped
-            local timeSinceUnequip = tick() - lastUnequippedTime
-            local withinCooldown = timeSinceUnequip <= COOLDOWN_DURATION
-
-            -- Stop animation if holding the gun OR if we are within the 5s window
-            if isHoldingGun or withinCooldown then
-                if track.Priority == Enum.AnimationPriority.Action then
-                    track:Stop()
-                end
-            end
-        end)
-    end
-
-    -- 2. SOUND EFFECT & TIMESTAMP LOGIC
-    character.ChildAdded:Connect(function(child)
-        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
-            actionSound:Play()
-        end
-    end)
-
-    character.ChildRemoved:Connect(function(child)
-        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
-            actionSound:Play()
-            -- Update the timestamp the moment the gun is unequipped
-            lastUnequippedTime = tick()
-        end
-    end)
-end
-
---------------------------------------------------
--- INITIALIZATION
---------------------------------------------------
-
-if player.Character then
-    setupGunSystem(player.Character)
-end
-
-player.CharacterAdded:Connect(setupGunSystem)
-    print("ทำงานแล้ว")
-end)
-main:AddButton("old animetion", function()
-    game.Workspace.Retargeting = Enum.AnimatorRetargetingMode.Disabled
-    print("ทำงานแล้ว")
-end)
-main:AddButton("old knife throwing", function()
-	-- // Sleight Single Freeze (No GUI) \\ --
-
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local RunService = game:GetService("RunService")
-
--- Dialed-in values
-getgenv().ThrowDelay = 0.06 
-local FREEZE_DURATION = 0.4 
-getgenv().IsFreezing = false -- GLOBAL DEBOUNCE
-
------------------------------------------
--- FRAME-PERFECT (SINGLE FREEZE ONLY)
------------------------------------------
-if getgenv().AnimConnection then
-    getgenv().AnimConnection:Disconnect()
-end
-
-local function setupAnimationCatcher(character)
-    local humanoid = character:WaitForChild("Humanoid", 5)
-    if not humanoid then return end
-    
-    local animator = humanoid:WaitForChild("Animator", 5)
-    if not animator then return end
-
-    getgenv().AnimConnection = animator.AnimationPlayed:Connect(function(track)
-        local animName = string.lower(track.Animation.Name)
-        
-        -- Trigger only on throw/sleight, ignore charges
-        if (string.find(animName, "throw") or string.find(animName, "sleight")) and not string.find(animName, "charge") then
-            
-            local tool = character:FindFirstChildOfClass("Tool")
-            if tool then
-                local tName = string.lower(tool.Name)
-                -- Ignore non-knife items
-                if string.find(tName, "toy") or string.find(tName, "radio") or string.find(tName, "teddy") or string.find(tName, "boombox") or string.find(tName, "balloon") or string.find(tName, "pizza") then
-                    return 
-                end
-            end
-            
-            local connection
-            connection = RunService.Heartbeat:Connect(function()
-                if not track.IsPlaying then
-                    connection:Disconnect()
-                    return
-                end
-
-                -- STRICT DEBOUNCE: Catches the 0.06 mark and completely locks out other tracks
-                if track.TimePosition >= getgenv().ThrowDelay and not getgenv().IsFreezing then
-                    getgenv().IsFreezing = true
-                    
-                    track:AdjustWeight(1) 
-                    track:AdjustSpeed(0) 
-                    
-                    task.spawn(function()
-                        task.wait(FREEZE_DURATION)
-                        track:AdjustSpeed(1) 
-                        
-                        -- Cooldown to prevent secondary delayed freezes
-                        task.wait(1) 
-                        getgenv().IsFreezing = false
-                    end)
-                    
-                    connection:Disconnect()
-                end
-            end)
-            
-            track.Stopped:Connect(function()
-                if connection then
-                    connection:Disconnect()
-                end
-            end)
-        end
-    end)
-end
-
-if LocalPlayer.Character then
-    setupAnimationCatcher(LocalPlayer.Character)
-end
-
-LocalPlayer.CharacterAdded:Connect(setupAnimationCatcher)
-    print("ทำงานแล้ว")
-end)
-main:AddButton("old gun sound V.2", function()
-    local Players = game:GetService("Players")
-local SoundService = game:GetService("SoundService")
-
-local player = Players.LocalPlayer
-
--- CONFIGURATION
-local SOUND_ID = "rbxassetid://94187627942382"
-local TARGET_TOOL_NAME = "Gun"
-local COOLDOWN_DURATION = 5 -- Seconds to keep stopping animations after unequip
-
--- SETUP SOUND
-local actionSound = Instance.new("Sound")
-actionSound.SoundId = SOUND_ID
-actionSound.Volume = 1
-actionSound.Parent = SoundService
-
---------------------------------------------------
--- CORE LOGIC
---------------------------------------------------
-
-local function setupGunSystem(character)
-    local humanoid = character:WaitForChild("Humanoid", 10)
-    local animator = humanoid and humanoid:WaitForChild("Animator", 10)
-    
-    -- Track when the gun was last put away
-    local lastUnequippedTime = 0
-
-    -- 1. ANIMATION STOPPER LOGIC
-    if animator then
-        animator.AnimationPlayed:Connect(function(track)
-            local tool = character:FindFirstChildOfClass("Tool")
-            local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
-            
-            -- Calculate how long it has been since we unequipped
-            local timeSinceUnequip = tick() - lastUnequippedTime
-            local withinCooldown = timeSinceUnequip <= COOLDOWN_DURATION
-
-            -- Stop animation if holding the gun OR if we are within the 5s window
-            if isHoldingGun or withinCooldown then
-                if track.Priority == Enum.AnimationPriority.Action then
-                    track:Stop()
-                end
-            end
-        end)
-    end
-
-    -- 2. SOUND EFFECT & TIMESTAMP LOGIC
-    character.ChildAdded:Connect(function(child)
-        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
-            actionSound:Play()
-        end
-    end)
-
-    character.ChildRemoved:Connect(function(child)
-        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
-            actionSound:Play()
-            -- Update the timestamp the moment the gun is unequipped
-            lastUnequippedTime = tick()
-        end
-    end)
-end
-
---------------------------------------------------
--- INITIALIZATION
---------------------------------------------------
-
-if player.Character then
-    setupGunSystem(player.Character)
-end
-
-player.CharacterAdded:Connect(setupGunSystem)
-    print("ทำงานแล้ว")
-end)
-print("MyUI โหลดสำเร็จ")
-end
 
 -- หน้าใส่ Key
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
