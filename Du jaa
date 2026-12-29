@@ -426,8 +426,6 @@ end)
     print("ทำงานแล้ว")
 end)
 
-print("MyUI โหลดสำเร็จ")
-end
 local main = window:CreateTab("gun sound")
 main:AddButton("old gun sound V.2", function()
     local Players = game:GetService("Players")
@@ -786,6 +784,9 @@ RunService.Heartbeat:Connect(function()
 end)
     print("ทำงานแล้ว")
 end)
+
+print("MyUI โหลดสำเร็จ")
+end
 
 -- หน้าใส่ Key
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
