@@ -65,7 +65,7 @@ function UI:CreateWindow(title)
 			if isPress(input) then onDrag = nil end
 		end),
 		UIS.InputBegan:Connect(function(input, processed)
-			if not processed and input.KeyCode == Enum.KeyCode.RightControl then
+			if not processed and input.KeyCode == Enum.KeyCode.RightAlt then
 				gui.Enabled = not gui.Enabled
 			end
 		end),
