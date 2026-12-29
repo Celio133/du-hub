@@ -555,6 +555,39 @@ end)
     end
 end)
 
+local stopBoost
+main:AddToggle("Jump Speed Boost", false, function(on)
+    if not on then
+        if stopBoost then stopBoost() stopBoost = nil end
+        return
+    end
+    local player = game.Players.LocalPlayer
+    local speedBoost = 200
+    local humanoid, baseWalkSpeed, stateConn
+
+    local function connectHumanoid(char)
+        if stateConn then stateConn:Disconnect() end
+        humanoid = char:WaitForChild("Humanoid")
+        baseWalkSpeed = humanoid.WalkSpeed
+        stateConn = humanoid.StateChanged:Connect(function(_, newState)
+            if newState == Enum.HumanoidStateType.Jumping then
+                humanoid.WalkSpeed = baseWalkSpeed + speedBoost
+            elseif newState == Enum.HumanoidStateType.Landed then
+                humanoid.WalkSpeed = baseWalkSpeed
+            end
+        end)
+    end
+
+    local addedConn = player.CharacterAdded:Connect(connectHumanoid)
+    connectHumanoid(player.Character or player.CharacterAdded:Wait())
+
+    stopBoost = function()
+        addedConn:Disconnect()
+        stateConn:Disconnect()
+        humanoid.WalkSpeed = baseWalkSpeed
+    end
+end)
+
 local main = window:CreateTab("gun sound")
 local stopGun2
 main:AddToggle("old gun sound V.2", false, function(on)
