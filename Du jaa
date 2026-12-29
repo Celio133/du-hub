@@ -425,7 +425,13 @@ UserInputService.InputBegan:Connect(function(input, gp)
 end)
     print("ทำงานแล้ว")
 end)
-main:AddButton("Speed glitch V.2", function()
+local stopV2 -- ฟังก์ชันปิด Speed glitch V.2
+main:AddToggle("Speed glitch V.2", false, function(on)
+    if not on then
+        if stopV2 then stopV2() stopV2 = nil end
+        return
+    end
+    local conns = {}
     -- LocalScript inside StarterPlayerScripts
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
@@ -450,7 +456,7 @@ local function stabilizeTools(char)
         if obj:IsA("BasePart") then obj.Massless = true end
         for _, child in ipairs(obj:GetChildren()) do setMassless(child) end
     end
-    char.ChildAdded:Connect(function(child)
+    conns[#conns + 1] = char.ChildAdded:Connect(function(child)
         if child:IsA("Tool") then setMassless(child) end
     end)
 end
@@ -486,7 +492,7 @@ local function applyWeight(char)
 end
 
 -- Flick Logic with "Idle Fix"
-UserInputService.InputChanged:Connect(function(input, gp)
+conns[#conns + 1] = UserInputService.InputChanged:Connect(function(input, gp)
     if gp or not isEnabled then return end
     
     if input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -508,14 +514,14 @@ UserInputService.InputChanged:Connect(function(input, gp)
     end
 end)
 
-player.CharacterAdded:Connect(function(newCharacter)
+conns[#conns + 1] = player.CharacterAdded:Connect(function(newCharacter)
     character = newCharacter
     if isEnabled then task.wait(0.5) applyWeight(newCharacter) end
 end)
 
 if isEnabled and character then applyWeight(character) end
 
-UserInputService.InputBegan:Connect(function(input, gp)
+conns[#conns + 1] = UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end 
     if input.KeyCode == TOGGLE_KEY then
         isEnabled = not isEnabled
@@ -527,6 +533,12 @@ UserInputService.InputBegan:Connect(function(input, gp)
     end
 end)
     print("ทำงานแล้ว")
+
+    stopV2 = function()
+        isEnabled = false
+        for _, c in ipairs(conns) do c:Disconnect() end
+        removeWeight()
+    end
 end)
 
 local main = window:CreateTab("gun sound")
