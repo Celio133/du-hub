@@ -1,0 +1,613 @@
+-- MyUI: UI อย่างเดียว ไม่มีระบบโกง
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+
+local BG = Color3.fromRGB(22, 22, 28)
+local PANEL = Color3.fromRGB(34, 34, 43)
+local ACCENT = Color3.fromRGB(120, 90, 255)
+local TEXT = Color3.fromRGB(235, 235, 240)
+
+local function make(class, props, parent)
+	local obj = Instance.new(class)
+	for k, v in pairs(props) do obj[k] = v end
+	obj.Parent = parent
+	return obj
+end
+
+local function round(obj)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, obj)
+	return obj
+end
+
+local function button(props, parent)
+	local base = { BackgroundColor3 = PANEL, TextColor3 = TEXT, Font = Enum.Font.GothamMedium,
+		TextSize = 14, BorderSizePixel = 0 }
+	for k, v in pairs(props) do base[k] = v end
+	return round(make("TextButton", base, parent))
+end
+
+local function isPress(input)
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+local UI = {}
+
+function UI:CreateWindow(title)
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local old = playerGui:FindFirstChild("MyUI")
+	if old then old:Destroy() end
+
+	local gui = make("ScreenGui", { Name = "MyUI", ResetOnSpawn = false, DisplayOrder = 999 }, playerGui)
+	local main = round(make("Frame", { Size = UDim2.fromOffset(460, 300), Position = UDim2.new(0.5, -230, 0.5, -150),
+		BackgroundColor3 = BG, BorderSizePixel = 0, ClipsDescendants = true }, gui))
+	local top = make("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, Active = true }, main)
+	make("TextLabel", { Size = UDim2.new(1, -90, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1,
+		Text = title, TextColor3 = ACCENT, Font = Enum.Font.GothamBold, TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left }, top)
+	local mini = button({ Text = "-", Size = UDim2.fromOffset(28, 24), Position = UDim2.new(1, -66, 0, 6) }, top)
+	local close = button({ Text = "X", Size = UDim2.fromOffset(28, 24), Position = UDim2.new(1, -34, 0, 6) }, top)
+	local tabList = make("Frame", { Size = UDim2.new(0, 110, 1, -44), Position = UDim2.fromOffset(8, 36),
+		BackgroundTransparency = 1 }, main)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, tabList)
+	local holder = make("Frame", { Size = UDim2.new(1, -134, 1, -52), Position = UDim2.fromOffset(126, 36),
+		BackgroundTransparency = 1 }, main)
+
+	-- ลากหน้าต่าง / แถบเลื่อน
+	local onDrag
+	local connections = {
+		UIS.InputChanged:Connect(function(input)
+			if onDrag and (input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch) then
+				onDrag(input.Position)
+			end
+		end),
+		UIS.InputEnded:Connect(function(input)
+			if isPress(input) then onDrag = nil end
+		end),
+		UIS.InputBegan:Connect(function(input, processed)
+			if not processed and input.KeyCode == Enum.KeyCode.RightControl then
+				gui.Enabled = not gui.Enabled
+			end
+		end),
+	}
+	gui.Destroying:Connect(function()
+		for _, c in ipairs(connections) do c:Disconnect() end
+	end)
+
+	top.InputBegan:Connect(function(input)
+		if not isPress(input) then return end
+		local start, origin = input.Position, main.Position
+		onDrag = function(pos)
+			local d = pos - start
+			main.Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X, origin.Y.Scale, origin.Y.Offset + d.Y)
+		end
+	end)
+
+	make("UIStroke", { Color = ACCENT, Thickness = 1.5 }, main)
+
+	-- ย่อเป็นปุ่มกลมลอย (ลากได้ คลิกเพื่อเปิดคืน)
+	local bubble = button({ Text = "ดุ", Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(20, 200),
+		BackgroundColor3 = ACCENT, Visible = false }, gui)
+	bubble:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local moved = false
+	bubble.InputBegan:Connect(function(input)
+		if not isPress(input) then return end
+		local start, origin = input.Position, bubble.Position
+		moved = false
+		onDrag = function(pos)
+			local d = pos - start
+			if math.abs(d.X) + math.abs(d.Y) > 5 then moved = true end
+			bubble.Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X, origin.Y.Scale, origin.Y.Offset + d.Y)
+		end
+	end)
+	bubble.Activated:Connect(function()
+		if moved then return end
+		bubble.Visible = false
+		main.Visible = true
+	end)
+	mini.Activated:Connect(function()
+		main.Visible = false
+		bubble.Visible = true
+	end)
+
+	-- ลากมุมขวาล่างเพื่อปรับขนาด
+	local grip = button({ Text = "◢", TextSize = 12, TextColor3 = ACCENT, BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -16, 1, -16) }, main)
+	grip.InputBegan:Connect(function(input)
+		if not isPress(input) then return end
+		local start, size = input.Position, main.Size
+		onDrag = function(pos)
+			local d = pos - start
+			main.Size = UDim2.fromOffset(math.clamp(size.X.Offset + d.X, 360, 800),
+				math.clamp(size.Y.Offset + d.Y, 220, 600))
+		end
+	end)
+	close.Activated:Connect(function() gui:Destroy() end)
+
+	local window, tabs = {}, {}
+
+	function window:CreateTab(name)
+		local tabButton = button({ Text = name, Size = UDim2.new(1, 0, 0, 30) }, tabList)
+		local page = make("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+			BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, holder)
+		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+
+		local function select()
+			for _, t in ipairs(tabs) do
+				t.page.Visible = false
+				t.button.BackgroundColor3 = PANEL
+			end
+			page.Visible = true
+			tabButton.BackgroundColor3 = ACCENT
+		end
+		table.insert(tabs, { page = page, button = tabButton })
+		tabButton.Activated:Connect(select)
+		if #tabs == 1 then select() end
+
+		local tab = {}
+
+		function tab:AddButton(text, callback)
+			button({ Text = text, Size = UDim2.new(1, -6, 0, 34) }, page).Activated:Connect(callback)
+		end
+
+		function tab:AddToggle(text, default, callback)
+			local state = default
+			local b = button({ Size = UDim2.new(1, -6, 0, 34) }, page)
+			local function refresh()
+				b.Text = text .. (state and "  [เปิด]" or "  [ปิด]")
+				b.TextColor3 = state and ACCENT or TEXT
+			end
+			refresh()
+			b.Activated:Connect(function()
+				state = not state
+				refresh()
+				callback(state)
+			end)
+		end
+
+		function tab:AddSlider(text, min, max, default, callback)
+			local box = round(make("Frame", { Size = UDim2.new(1, -6, 0, 48), BackgroundColor3 = PANEL }, page))
+			local label = make("TextLabel", { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 2),
+				BackgroundTransparency = 1, Text = text .. ": " .. default, TextColor3 = TEXT,
+				Font = Enum.Font.GothamMedium, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left }, box)
+			local track = button({ Text = "", AutoButtonColor = false, BackgroundColor3 = BG,
+				Size = UDim2.new(1, -20, 0, 10), Position = UDim2.fromOffset(10, 30) }, box)
+			local fill = round(make("Frame", { BackgroundColor3 = ACCENT, BorderSizePixel = 0,
+				Size = UDim2.fromScale((default - min) / (max - min), 1) }, track))
+
+			local function update(pos)
+				local alpha = math.clamp((pos.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+				local value = math.floor(min + (max - min) * alpha + 0.5)
+				fill.Size = UDim2.fromScale(alpha, 1)
+				label.Text = text .. ": " .. value
+				callback(value)
+			end
+			track.InputBegan:Connect(function(input)
+				if isPress(input) then
+					onDrag = update
+					update(input.Position)
+				end
+			end)
+		end
+
+		return tab
+	end
+
+	return window
+end
+
+-- เปิดหน้าต่าง
+local window = UI:CreateWindow("ดุ Hub")
+local main = window:CreateTab("หน้าหลัก")
+main:AddButton("Speed Glitch ดุ", function()
+    -- LocalScript inside StarterPlayerScripts
+-- R = toggle weight/flick, Y = toggle high jump
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+
+-- [[ ADJUSTMENTS SECTION ]]
+local BACKWARD_DISTANCE = 3.2
+local WEIGHT_HEAVINESS = 20.6
+local FLICK_POWER = 5
+local FLICK_SENSITIVITY = 1
+local TOGGLE_KEY = Enum.KeyCode.R
+local HIGH_JUMP_KEY = Enum.KeyCode.Y
+local HIGH_JUMP_SPEED = 130 -- normal jump is about 50
+local MIN_SPEED = 10 -- horizontal speed needed for a high jump (walking is 16)
+local MAX_OBJECT_WIDTH = 6
+local MAX_OBJECT_HEIGHT = 3
+
+-- State
+local isEnabled = true
+local highJumpEnabled = false
+local currentWeight = nil
+
+local function stabilizeTools(char)
+		char.ChildAdded:Connect(function(child)
+			if not child:IsA("Tool") then return end
+			for _, obj in ipairs(child:GetDescendants()) do
+				if obj:IsA("BasePart") then obj.Massless = true end
+			end
+		end)
+end
+
+local function removeWeight()
+		if currentWeight then
+				currentWeight:Destroy()
+				currentWeight = nil
+		end
+end
+
+local function applyWeight(char)
+		removeWeight()
+		local root = char:WaitForChild("HumanoidRootPart", 5)
+		if not root then return end
+		local weight = Instance.new("Part")
+		weight.Name = "CNP_SteadyWeight"
+		weight.Size = Vector3.new(1, 1, 1)
+		weight.Transparency = 1
+		weight.CanCollide = false
+		weight.CustomPhysicalProperties =
+PhysicalProperties.new(WEIGHT_HEAVINESS, 0, 0, 100, 100)
+		weight.Parent = char
+
+		local joint = Instance.new("Motor6D")
+		joint.Part0 = root
+		joint.Part1 = weight
+		joint.C1 = CFrame.new(0, 0, -BACKWARD_DISTANCE)
+		joint.Parent = weight
+
+		currentWeight = weight
+end
+
+local function isInAir(hum)
+		local state = hum:GetState()
+		return state == Enum.HumanoidStateType.Jumping
+			or state == Enum.HumanoidStateType.Freefall
+end
+
+-- Flick (while walking or in the air)
+UserInputService.InputChanged:Connect(function(input, gp)
+		if gp or not isEnabled then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement
+				and input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+		end
+
+		local hum = character and character:FindFirstChildOfClass("Humanoid")
+		local root = hum and hum.RootPart
+		if not root then return end
+		if not isInAir(hum) and hum.MoveDirection.Magnitude == 0 then return end
+
+		local deltaX = math.abs(input.Delta.X)
+		if deltaX <= FLICK_SENSITIVITY then return end
+
+		local look = workspace.CurrentCamera.CFrame.LookVector
+		local flat = Vector3.new(-look.X, 0, -look.Z)
+		if flat.Magnitude < 0.001 then return end
+
+		root.AssemblyLinearVelocity += flat.Unit * (FLICK_POWER * (deltaX / 20))
+end)
+
+local function isSmallObject(part, feetY)
+		local cf, size = part.CFrame, part.Size / 2
+		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+
+		local halfX = math.abs(r.X) * size.X + math.abs(u.X) * size.Y +
+math.abs(l.X) * size.Z
+		local halfY = math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y +
+math.abs(l.Y) * size.Z
+		local halfZ = math.abs(r.Z) * size.X + math.abs(u.Z) * size.Y +
+math.abs(l.Z) * size.Z
+
+		local top = part.Position.Y + halfY - feetY
+		return top > 0.3 and top <= MAX_OBJECT_HEIGHT
+				and halfX * 2 <= MAX_OBJECT_WIDTH
+				and halfZ * 2 <= MAX_OBJECT_WIDTH
+end
+
+local function isFootTouching(char, hum, root)
+		local legHeight = hum.RigType == Enum.HumanoidRigType.R6 and 2 or
+hum.HipHeight
+		local feetY = root.Position.Y - root.Size.Y / 2 - legHeight
+
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { char }
+
+		local center = CFrame.new(root.Position.X, feetY + 0.9, root.Position.Z)
+* root.CFrame.Rotation
+		-- something solid higher up means it is a wall
+		local above = center + Vector3.new(0, MAX_OBJECT_HEIGHT, 0)
+		for _, part in ipairs(workspace:GetPartBoundsInBox(above, Vector3.new(2,
+1, 1), params)) do
+				if part.CanCollide then return false end
+		end
+
+		for _, part in ipairs(workspace:GetPartBoundsInBox(center,
+Vector3.new(3.4, 1.2, 2.6), params)) do
+				if part.CanCollide and not part:IsA("Terrain") and
+isSmallObject(part, feetY) then
+						return true
+				end
+		end
+		return false
+end
+
+local function setupHighJump(char)
+		local hum = char:WaitForChild("Humanoid", 5)
+		if not hum then return end
+		
+		local boostedUntil = 0
+
+		-- stop walls or ledges from flinging you higher than a normal jump
+		local limiter
+		limiter = RunService.Heartbeat:Connect(function()
+				if not char.Parent then
+						limiter:Disconnect()
+						return
+				end
+				local root = hum.RootPart
+				if not root or os.clock() < boostedUntil or not isEnabled or not
+isInAir(hum) then return end
+
+				local maxUp = hum.UseJumpPower and hum.JumpPower
+					or math.sqrt(2 * workspace.Gravity * hum.JumpHeight)
+				local v = root.AssemblyLinearVelocity
+				if v.Y > maxUp then
+						root.AssemblyLinearVelocity = Vector3.new(v.X, maxUp,
+v.Z)
+				end
+		end)
+		hum.StateChanged:Connect(function(_, state)
+				if state == Enum.HumanoidStateType.Landed then
+						boostedUntil = 0
+				end
+				-- high jump needs both R (isEnabled) and Y (highJumpEnabled) on
+				if state ~= Enum.HumanoidStateType.Jumping or not isEnabled or
+				not highJumpEnabled then return end
+				local root = hum.RootPart
+				if not root then return end
+
+				-- no speed = normal jump
+				local velocity = root.AssemblyLinearVelocity
+				if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < MIN_SPEED
+then return end
+				if not isFootTouching(char, hum, root) then return end
+				boostedUntil = os.clock() + 2
+				local function boost()
+						local v = root.AssemblyLinearVelocity
+						root.AssemblyLinearVelocity = Vector3.new(v.X,
+HIGH_JUMP_SPEED, v.Z)
+				end
+				task.defer(boost)
+				task.delay(0.05, boost)
+		end)
+end
+local function setupCharacter(char)
+		character = char
+		stabilizeTools(char)
+		setupHighJump(char)
+		if isEnabled then applyWeight(char) end
+end
+player.CharacterAdded:Connect(function(char)
+		task.wait(0.5)
+		setupCharacter(char)
+end)
+setupCharacter(character)
+
+UserInputService.InputBegan:Connect(function(input, gp)
+		if gp then return end
+
+		if input.KeyCode == TOGGLE_KEY then
+			isEnabled = not isEnabled
+			if isEnabled then
+				applyWeight(character)
+		else
+				removeWeight()
+		end
+		elseif input.KeyCode == HIGH_JUMP_KEY then
+				highJumpEnabled = not highJumpEnabled
+				print("High Jump:", highJumpEnabled and "ON" or "OFF")
+		end
+end)
+    print("ทำงานแล้ว")
+end)
+main:AddButton("anti fling", function()
+    local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+-- Settings
+local CONFIG = {
+    MaxHorizontalSpeed = 250, 
+    MaxAngularSpeed = 100,    
+    MaxVerticalSpeed = 200,   
+    DisableOthersCollision = true,
+}
+
+local lastSafeCFrame: CFrame? = nil
+
+---------------------------------------------------------------- collision
+-- เก็บรายการชิ้นส่วนของผู้เล่นอื่นไว้ ไม่ต้องค้นใหม่ทุกเฟรม
+local tracked = {} -- [Player] = { parts = {}, conns = {} }
+
+local function untrack(other: Player)
+    local data = tracked[other]
+    if not data then return end
+    for _, conn in data.conns do
+        conn:Disconnect()
+    end
+    tracked[other] = nil
+end
+
+local function track(other: Player, character: Model)
+    untrack(other)
+    local data = { parts = {}, conns = {} }
+    tracked[other] = data
+
+    local function add(inst: Instance)
+        if inst:IsA("BasePart") then
+            data.parts[inst] = true
+        end
+    end
+
+    table.insert(data.conns, character.DescendantAdded:Connect(add))
+    table.insert(data.conns, character.DescendantRemoving:Connect(function(inst)
+        data.parts[inst] = nil
+    end))
+
+    for _, inst in character:GetDescendants() do
+        add(inst)
+    end
+end
+
+local function onPlayerAdded(other: Player)
+    if other == player then return end
+    other.CharacterAdded:Connect(function(character)
+        track(other, character)
+    end)
+    other.CharacterRemoving:Connect(function()
+        untrack(other)
+    end)
+    if other.Character then
+        track(other, other.Character)
+    end
+end
+
+if CONFIG.DisableOthersCollision then
+    Players.PlayerAdded:Connect(onPlayerAdded)
+    Players.PlayerRemoving:Connect(untrack)
+    for _, other in Players:GetPlayers() do
+        onPlayerAdded(other)
+    end
+
+    RunService.Stepped:Connect(function()
+        for _, data in tracked do
+            for part in data.parts do
+                if part.CanCollide then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end)
+end
+
+---------------------------------------------------------------- anti fling
+local character, root, humanoid
+
+RunService.Heartbeat:Connect(function()
+    
+    if character ~= player.Character or not (root and root.Parent and humanoid and humanoid.Parent) then
+        if character ~= player.Character then
+            lastSafeCFrame = nil
+        end
+        character = player.Character
+        root = character and character:FindFirstChild("HumanoidRootPart")
+        humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    end
+
+    if not (root and humanoid) or humanoid.Health <= 0 then
+        lastSafeCFrame = nil
+        return
+    end
+
+    local vel = root.AssemblyLinearVelocity
+    local flung = vel.X * vel.X + vel.Z * vel.Z > CONFIG.MaxHorizontalSpeed ^ 2
+        or math.abs(vel.Y) > CONFIG.MaxVerticalSpeed
+        or root.AssemblyAngularVelocity.Magnitude > CONFIG.MaxAngularSpeed
+
+    if flung then
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+        if lastSafeCFrame then
+            root.CFrame = lastSafeCFrame
+        end
+    else
+        lastSafeCFrame = root.CFrame
+    end
+end)
+    print("ทำงานแล้ว")
+end)
+main:AddButton("old gun sound", function()
+    local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+
+-- CONFIGURATION
+local SOUND_ID = "rbxassetid://6968135315"
+local TARGET_TOOL_NAME = "Gun"
+local COOLDOWN_DURATION = 5 -- Seconds to keep stopping animations after unequip
+
+-- SETUP SOUND
+local actionSound = Instance.new("Sound")
+actionSound.SoundId = SOUND_ID
+actionSound.Volume = 1
+actionSound.Parent = SoundService
+
+--------------------------------------------------
+-- CORE LOGIC
+--------------------------------------------------
+
+local function setupGunSystem(character)
+    local humanoid = character:WaitForChild("Humanoid", 10)
+    local animator = humanoid and humanoid:WaitForChild("Animator", 10)
+    
+    -- Track when the gun was last put away
+    local lastUnequippedTime = 0
+
+    -- 1. ANIMATION STOPPER LOGIC
+    if animator then
+        animator.AnimationPlayed:Connect(function(track)
+            local tool = character:FindFirstChildOfClass("Tool")
+            local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
+            
+            -- Calculate how long it has been since we unequipped
+            local timeSinceUnequip = tick() - lastUnequippedTime
+            local withinCooldown = timeSinceUnequip <= COOLDOWN_DURATION
+
+            -- Stop animation if holding the gun OR if we are within the 5s window
+            if isHoldingGun or withinCooldown then
+                if track.Priority == Enum.AnimationPriority.Action then
+                    track:Stop()
+                end
+            end
+        end)
+    end
+
+    -- 2. SOUND EFFECT & TIMESTAMP LOGIC
+    character.ChildAdded:Connect(function(child)
+        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
+            actionSound:Play()
+        end
+    end)
+
+    character.ChildRemoved:Connect(function(child)
+        if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
+            actionSound:Play()
+            -- Update the timestamp the moment the gun is unequipped
+            lastUnequippedTime = tick()
+        end
+    end)
+end
+
+--------------------------------------------------
+-- INITIALIZATION
+--------------------------------------------------
+
+if player.Character then
+    setupGunSystem(player.Character)
+end
+
+player.CharacterAdded:Connect(setupGunSystem)
+    print("ทำงานแล้ว")
+end)
+print("MyUI โหลดสำเร็จ")
