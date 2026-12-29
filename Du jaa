@@ -45,8 +45,7 @@ function UI:CreateWindow(title)
 	make("TextLabel", { Size = UDim2.new(1, -90, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1,
 		Text = title, TextColor3 = ACCENT, Font = Enum.Font.GothamBold, TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left }, top)
-	local mini = button({ Text = "-", Size = UDim2.fromOffset(28, 24), Position = UDim2.new(1, -66, 0, 6) }, top)
-	local close = button({ Text = "X", Size = UDim2.fromOffset(28, 24), Position = UDim2.new(1, -34, 0, 6) }, top)
+	local mini = button({ Text = "-", Size = UDim2.fromOffset(28, 24), Position = UDim2.new(1, -34, 0, 6) }, top)
 	local tabList = make("Frame", { Size = UDim2.new(0, 110, 1, -44), Position = UDim2.fromOffset(8, 36),
 		BackgroundTransparency = 1 }, main)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, tabList)
@@ -125,7 +124,6 @@ make("UIStroke", { Color = Color3.fromRGB(40, 120, 255), Thickness = 2,
 				math.clamp(size.Y.Offset + d.Y, 220, 600))
 		end
 	end)
-	close.Activated:Connect(function() gui:Destroy() end)
 
 	local window, tabs = {}, {}
 
