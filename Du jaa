@@ -207,7 +207,13 @@ local function openHub()
 -- เปิดหน้าต่าง
 local window = UI:CreateWindow("Hyd's Hub")
 local main = window:CreateTab("Speed glitch")
-main:AddButton("Speed Glitch v.1", function()
+local stopV1
+main:AddToggle("Speed Glitch v.1", false, function(on)
+    if not on then
+        if stopV1 then stopV1() stopV1 = nil end
+        return
+    end
+    local conns = {}
     -- LocalScript inside StarterPlayerScripts
 -- R = toggle weight/flick, Y = toggle high jump
 local UserInputService = game:GetService("UserInputService")
@@ -235,7 +241,7 @@ local highJumpEnabled = false
 local currentWeight = nil
 
 local function stabilizeTools(char)
-		char.ChildAdded:Connect(function(child)
+		conns[#conns + 1] = char.ChildAdded:Connect(function(child)
 			if not child:IsA("Tool") then return end
 			for _, obj in ipairs(child:GetDescendants()) do
 				if obj:IsA("BasePart") then obj.Massless = true end
@@ -279,7 +285,7 @@ local function isInAir(hum)
 end
 
 -- Flick (while walking or in the air)
-UserInputService.InputChanged:Connect(function(input, gp)
+conns[#conns + 1] = UserInputService.InputChanged:Connect(function(input, gp)
 		if gp or not isEnabled then return end
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement
 				and input.UserInputType ~= Enum.UserInputType.Touch then
@@ -371,7 +377,8 @@ isInAir(hum) then return end
 v.Z)
 				end
 		end)
-		hum.StateChanged:Connect(function(_, state)
+		conns[#conns + 1] = limiter
+		conns[#conns + 1] = hum.StateChanged:Connect(function(_, state)
 				if state == Enum.HumanoidStateType.Landed then
 						boostedUntil = 0
 				end
@@ -402,13 +409,13 @@ local function setupCharacter(char)
 		setupHighJump(char)
 		if isEnabled then applyWeight(char) end
 end
-player.CharacterAdded:Connect(function(char)
+conns[#conns + 1] = player.CharacterAdded:Connect(function(char)
 		task.wait(0.5)
 		setupCharacter(char)
 end)
 setupCharacter(character)
 
-UserInputService.InputBegan:Connect(function(input, gp)
+conns[#conns + 1] = UserInputService.InputBegan:Connect(function(input, gp)
 		if gp then return end
 
 		if input.KeyCode == TOGGLE_KEY then
@@ -424,6 +431,13 @@ UserInputService.InputBegan:Connect(function(input, gp)
 		end
 end)
     print("ทำงานแล้ว")
+
+    stopV1 = function()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        isEnabled = false
+        highJumpEnabled = false
+        removeWeight()
+    end
 end)
 local stopV2 -- ฟังก์ชันปิด Speed glitch V.2
 main:AddToggle("Speed glitch V.2", false, function(on)
@@ -542,7 +556,13 @@ end)
 end)
 
 local main = window:CreateTab("gun sound")
-main:AddButton("old gun sound V.2", function()
+local stopGun2
+main:AddToggle("old gun sound V.2", false, function(on)
+    if not on then
+        if stopGun2 then stopGun2() stopGun2 = nil end
+        return
+    end
+    local conns = {}
     local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
@@ -572,7 +592,7 @@ local function setupGunSystem(character)
 
     -- 1. ANIMATION STOPPER LOGIC
     if animator then
-        animator.AnimationPlayed:Connect(function(track)
+        conns[#conns + 1] = animator.AnimationPlayed:Connect(function(track)
             local tool = character:FindFirstChildOfClass("Tool")
             local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
             
@@ -590,13 +610,13 @@ local function setupGunSystem(character)
     end
 
     -- 2. SOUND EFFECT & TIMESTAMP LOGIC
-    character.ChildAdded:Connect(function(child)
+    conns[#conns + 1] = character.ChildAdded:Connect(function(child)
         if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
             actionSound:Play()
         end
     end)
 
-    character.ChildRemoved:Connect(function(child)
+    conns[#conns + 1] = character.ChildRemoved:Connect(function(child)
         if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
             actionSound:Play()
             -- Update the timestamp the moment the gun is unequipped
@@ -613,10 +633,21 @@ if player.Character then
     setupGunSystem(player.Character)
 end
 
-player.CharacterAdded:Connect(setupGunSystem)
+conns[#conns + 1] = player.CharacterAdded:Connect(setupGunSystem)
     print("ทำงานแล้ว")
+
+    stopGun2 = function()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        actionSound:Destroy()
+    end
 end)
-main:AddButton("old gun sound", function()
+local stopGun1
+main:AddToggle("old gun sound", false, function(on)
+    if not on then
+        if stopGun1 then stopGun1() stopGun1 = nil end
+        return
+    end
+    local conns = {}
     local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
@@ -646,7 +677,7 @@ local function setupGunSystem(character)
 
     -- 1. ANIMATION STOPPER LOGIC
     if animator then
-        animator.AnimationPlayed:Connect(function(track)
+        conns[#conns + 1] = animator.AnimationPlayed:Connect(function(track)
             local tool = character:FindFirstChildOfClass("Tool")
             local isHoldingGun = (tool and tool.Name == TARGET_TOOL_NAME)
             
@@ -664,13 +695,13 @@ local function setupGunSystem(character)
     end
 
     -- 2. SOUND EFFECT & TIMESTAMP LOGIC
-    character.ChildAdded:Connect(function(child)
+    conns[#conns + 1] = character.ChildAdded:Connect(function(child)
         if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
             actionSound:Play()
         end
     end)
 
-    character.ChildRemoved:Connect(function(child)
+    conns[#conns + 1] = character.ChildRemoved:Connect(function(child)
         if child:IsA("Tool") and child.Name == TARGET_TOOL_NAME then
             actionSound:Play()
             -- Update the timestamp the moment the gun is unequipped
@@ -687,12 +718,23 @@ if player.Character then
     setupGunSystem(player.Character)
 end
 
-player.CharacterAdded:Connect(setupGunSystem)
+conns[#conns + 1] = player.CharacterAdded:Connect(setupGunSystem)
     print("ทำงานแล้ว")
+
+    stopGun1 = function()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        actionSound:Destroy()
+    end
 end)
 
 local main = window:CreateTab("Animetion")
-main:AddButton("old knife throwing", function()
+local stopKnife
+main:AddToggle("old knife throwing", false, function(on)
+    if not on then
+        if stopKnife then stopKnife() stopKnife = nil end
+        return
+    end
+    local conns = {}
 	-- // Sleight Single Freeze (No GUI) \\ --
 
 local Players = game:GetService("Players")
@@ -773,16 +815,44 @@ if LocalPlayer.Character then
     setupAnimationCatcher(LocalPlayer.Character)
 end
 
-LocalPlayer.CharacterAdded:Connect(setupAnimationCatcher)
+conns[#conns + 1] = LocalPlayer.CharacterAdded:Connect(setupAnimationCatcher)
     print("ทำงานแล้ว")
+
+    stopKnife = function()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        if getgenv().AnimConnection then
+            getgenv().AnimConnection:Disconnect()
+            getgenv().AnimConnection = nil
+        end
+        getgenv().IsFreezing = false
+    end
 end)
 
-main:AddButton("old animetion", function()
+local stopAnim
+main:AddToggle("old animetion", false, function(on)
+    if not on then
+        if stopAnim then stopAnim() stopAnim = nil end
+        return
+    end
+    local conns = {}
+    local previous = game.Workspace.Retargeting
     game.Workspace.Retargeting = Enum.AnimatorRetargetingMode.Disabled
     print("ทำงานแล้ว")
+
+    stopAnim = function()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        game.Workspace.Retargeting = previous
+    end
 end)
 local main = window:CreateTab("anti fling")
-main:AddButton("anti fling", function()
+local stopFling
+main:AddToggle("anti fling", false, function(on)
+    if not on then
+        if stopFling then stopFling() stopFling = nil end
+        return
+    end
+    local conns = {}
+    local changed = {} -- ชิ้นส่วนที่ถูกปิดการชน
     local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -834,10 +904,10 @@ end
 
 local function onPlayerAdded(other: Player)
     if other == player then return end
-    other.CharacterAdded:Connect(function(character)
+    conns[#conns + 1] = other.CharacterAdded:Connect(function(character)
         track(other, character)
     end)
-    other.CharacterRemoving:Connect(function()
+    conns[#conns + 1] = other.CharacterRemoving:Connect(function()
         untrack(other)
     end)
     if other.Character then
@@ -846,16 +916,17 @@ local function onPlayerAdded(other: Player)
 end
 
 if CONFIG.DisableOthersCollision then
-    Players.PlayerAdded:Connect(onPlayerAdded)
-    Players.PlayerRemoving:Connect(untrack)
+    conns[#conns + 1] = Players.PlayerAdded:Connect(onPlayerAdded)
+    conns[#conns + 1] = Players.PlayerRemoving:Connect(untrack)
     for _, other in Players:GetPlayers() do
         onPlayerAdded(other)
     end
 
-    RunService.Stepped:Connect(function()
+    conns[#conns + 1] = RunService.Stepped:Connect(function()
         for _, data in tracked do
             for part in data.parts do
                 if part.CanCollide then
+                    changed[part] = true
                     part.CanCollide = false
                 end
             end
@@ -866,7 +937,7 @@ end
 ---------------------------------------------------------------- anti fling
 local character, root, humanoid
 
-RunService.Heartbeat:Connect(function()
+conns[#conns + 1] = RunService.Heartbeat:Connect(function()
     
     if character ~= player.Character or not (root and root.Parent and humanoid and humanoid.Parent) then
         if character ~= player.Character then
@@ -898,6 +969,12 @@ RunService.Heartbeat:Connect(function()
     end
 end)
     print("ทำงานแล้ว")
+
+    stopFling = function()
+        for _, c in ipairs(conns) do c:Disconnect() end
+        for other in tracked do untrack(other) end
+        for part in changed do part.CanCollide = true end
+    end
 end)
 
 print("MyUI โหลดสำเร็จ")
