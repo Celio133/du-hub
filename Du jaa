@@ -2,10 +2,10 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 
-local BG = Color3.fromRGB(22, 22, 28)
-local PANEL = Color3.fromRGB(34, 34, 43)
-local ACCENT = Color3.fromRGB(120, 90, 255)
-local TEXT = Color3.fromRGB(235, 235, 240)
+local BG = Color3.fromRGB(8, 10, 18)
+local PANEL = Color3.fromRGB(18, 26, 48)
+local ACCENT = Color3.fromRGB(40, 120, 255)
+local TEXT = Color3.fromRGB(230, 238, 255)
 
 local function make(class, props, parent)
 	local obj = Instance.new(class)
@@ -199,9 +199,9 @@ function UI:CreateWindow(title)
 end
 
 -- เปิดหน้าต่าง
-local window = UI:CreateWindow("ดุ Hub")
-local main = window:CreateTab("หน้าหลัก")
-main:AddButton("Speed Glitch ดุ", function()
+local window = UI:CreateWindow("Hyd's Hub")
+local main = window:CreateTab("Home")
+main:AddButton("Speed Glitch v.1", function()
     -- LocalScript inside StarterPlayerScripts
 -- R = toggle weight/flick, Y = toggle high jump
 local UserInputService = game:GetService("UserInputService")
