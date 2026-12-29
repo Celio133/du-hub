@@ -87,9 +87,11 @@ function UI:CreateWindow(title)
 	make("UIStroke", { Color = ACCENT, Thickness = 1.5 }, main)
 
 	-- ย่อเป็นปุ่มกลมลอย (ลากได้ คลิกเพื่อเปิดคืน)
-	local bubble = button({ Text = "ดุ", Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(20, 200),
-		BackgroundColor3 = ACCENT, Visible = false }, gui)
-	bubble:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local bubble = button({ Text = "ดุ Hub", TextSize = 16, Size = UDim2.fromOffset(100, 40),
+    Position = UDim2.fromOffset(20, 200), BackgroundColor3 = Color3.fromRGB(0, 0, 0), Visible = false }, gui)
+bubble:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 10)
+make("UIStroke", { Color = Color3.fromRGB(40, 120, 255), Thickness = 2,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, bubble)
 	local moved = false
 	bubble.InputBegan:Connect(function(input)
 		if not isPress(input) then return end
