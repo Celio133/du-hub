@@ -425,6 +425,109 @@ UserInputService.InputBegan:Connect(function(input, gp)
 end)
     print("ทำงานแล้ว")
 end)
+main:AddButton("Speed glitch V.2", function()
+    -- LocalScript inside StarterPlayerScripts
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local camera = workspace.CurrentCamera
+
+-- [[ ADJUSTMENTS SECTION - UNTOUCHED ]]
+local BACKWARD_DISTANCE = 3.2
+local WEIGHT_HEAVINESS = 20.6    
+local FLICK_POWER = 4        
+local FLICK_SENSITIVITY = 1   
+local TOGGLE_KEY = Enum.KeyCode.R
+
+-- State variables
+local isEnabled = true 
+local currentWeight = nil
+
+local function stabilizeTools(char)
+    local function setMassless(obj)
+        if obj:IsA("BasePart") then obj.Massless = true end
+        for _, child in ipairs(obj:GetChildren()) do setMassless(child) end
+    end
+    char.ChildAdded:Connect(function(child)
+        if child:IsA("Tool") then setMassless(child) end
+    end)
+end
+
+local function removeWeight()
+    if currentWeight then
+        currentWeight:Destroy()
+        currentWeight = nil
+    end
+end
+
+local function applyWeight(char)
+    removeWeight() 
+    local root = char:WaitForChild("HumanoidRootPart", 5)
+    if not root then return end
+
+    local weight = Instance.new("Part")
+    weight.Name = "CNP_SteadyWeight"
+    weight.Size = Vector3.new(1, 1, 1)
+    weight.Transparency = 1
+    weight.CanCollide = false
+    weight.Parent = char
+
+    local joint = Instance.new("Motor6D")
+    joint.Part0 = root
+    joint.Part1 = weight
+    joint.C1 = CFrame.new(0, 0, -BACKWARD_DISTANCE) 
+    joint.Parent = weight
+
+    weight.CustomPhysicalProperties = PhysicalProperties.new(WEIGHT_HEAVINESS, 0, 0, 100, 100)
+    currentWeight = weight
+    stabilizeTools(char)
+end
+
+-- Flick Logic with "Idle Fix"
+UserInputService.InputChanged:Connect(function(input, gp)
+    if gp or not isEnabled then return end
+    
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        -- CHECK: Is the player actually pressing movement keys?
+        local moveVec = character:WaitForChild("Humanoid").MoveDirection
+        
+        -- Only flick if MoveDirection magnitude is > 0 (meaning you are walking/running)
+        if moveVec.Magnitude > 0 then
+            local deltaX = math.abs(input.Delta.X)
+            if deltaX > FLICK_SENSITIVITY then
+                if character and character:FindFirstChild("HumanoidRootPart") then
+                    local root = character.HumanoidRootPart
+                    local lookVec = camera.CFrame.LookVector
+                    local backwardDir = Vector3.new(-lookVec.X, 0, -lookVec.Z).Unit
+                    root.AssemblyLinearVelocity = root.AssemblyLinearVelocity + (backwardDir * (FLICK_POWER * (deltaX/20)))
+                end
+            end
+        end
+    end
+end)
+
+player.CharacterAdded:Connect(function(newCharacter)
+    character = newCharacter
+    if isEnabled then task.wait(0.5) applyWeight(newCharacter) end
+end)
+
+if isEnabled and character then applyWeight(character) end
+
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end 
+    if input.KeyCode == TOGGLE_KEY then
+        isEnabled = not isEnabled
+        if isEnabled then
+            applyWeight(player.Character or character)
+        else
+            removeWeight()
+        end
+    end
+end)
+    print("ทำงานแล้ว")
+end)
 
 local main = window:CreateTab("gun sound")
 main:AddButton("old gun sound V.2", function()
