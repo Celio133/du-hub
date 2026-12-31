@@ -1008,6 +1008,815 @@ end)
     end
 end)
 
+-- ===== หน้า Environment =====
+local envTab = window:CreateTab("Environment")
+
+do
+	-- โค้ด Shader Panel ทั้งหมด (ทำงานเมื่อกดเปิด)
+	local function runShader()
+	local Players = game:GetService("Players")
+	local Lighting = game:GetService("Lighting")
+	local UIS = game:GetService("UserInputService")
+	local player = Players.LocalPlayer
+
+	if shared.ShaderCleanup then pcall(shared.ShaderCleanup) end
+
+
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+	local base = {
+	    Brightness = Lighting.Brightness,
+	    Exposure = Lighting.ExposureCompensation,
+	    ClockTime = Lighting.ClockTime,
+	    FogEnd = Lighting.FogEnd,
+	    Density = atm and atm.Density,
+	}
+
+	local made, conns, mapBlooms = {}, {}, {}
+	local function new(class, props, parent)
+	    local o = Instance.new(class)
+	    for k, v in pairs(props) do o[k] = v end
+	    o.Parent = parent
+	    return o
+	end
+	local function effect(class, props)
+	    local e = new(class, props, Lighting)
+	    table.insert(made, e)
+	    return e
+	end
+
+	local cc = effect("ColorCorrectionEffect", {})
+	local bloom = effect("BloomEffect", {Size = 24, Threshold = 1})
+	local rays = effect("SunRaysEffect", {Spread = 0.8})
+	local blur = effect("BlurEffect", {Size = 0})
+
+	-- GUI
+	local gui = new("ScreenGui", {Name = "ShaderPanel", ResetOnSpawn = false, DisplayOrder = 50}, nil)
+	if not pcall(function() gui.Parent = gethui and gethui() or game:GetService("CoreGui") end) then
+	    gui.Parent = player:WaitForChild("PlayerGui")
+	end
+
+	local TweenService = game:GetService("TweenService")
+	local white, dark = Color3.new(1, 1, 1), Color3.fromRGB(3, 3, 5)
+	local blue, navy = Color3.fromRGB(0, 140, 230), Color3.fromRGB(14, 14, 18)
+	local sky, muted = Color3.fromRGB(90, 200, 255), Color3.fromRGB(140, 150, 165)
+
+	local function tween(o, t, props)
+	    TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props):Play()
+	end
+	local function stroke(o, t)
+	    return new("UIStroke", {Color = blue, Transparency = t or 0.5, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o)
+	end
+	local function round(o, r) new("UICorner", {CornerRadius = UDim.new(0, r or 8)}, o) end
+	local function gradient(o, a, b, rotation)
+	    new("UIGradient", {Rotation = rotation or 0, Color = ColorSequence.new(a, b)}, o)
+	end
+	local function button(text, size, pos, parent, fn)
+	    local b = new("TextButton", {Text = text, Size = size, Position = pos, BackgroundColor3 = navy,
+	        BorderSizePixel = 0, TextColor3 = white, Font = Enum.Font.GothamMedium, TextSize = 13}, parent)
+	    round(b, 9)
+	    local s = stroke(b, 0.7)
+	    b.MouseEnter:Connect(function() tween(s, 0.15, {Transparency = 0.05}) end)
+	    b.MouseLeave:Connect(function() tween(s, 0.25, {Transparency = 0.7}) end)
+	    b.Activated:Connect(fn)
+	    return b
+	end
+	-- section title: small accent bar + text + fading line
+	local function section(text, parent, order)
+	    local h = new("Frame", {Size = UDim2.new(1, -8, 0, 28), BackgroundTransparency = 1, LayoutOrder = order}, parent)
+	    local bar = new("Frame", {Position = UDim2.new(0, 2, 0.5, -7), Size = UDim2.fromOffset(4, 14), BorderSizePixel = 0,
+	        BackgroundColor3 = white}, h)
+	    round(bar, 2)
+	    gradient(bar, sky, blue, 90)
+	    new("TextLabel", {Text = string.upper(text), Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -14, 1, 0),
+	        BackgroundTransparency = 1, TextColor3 = sky, Font = Enum.Font.GothamBold, TextSize = 12,
+	        TextXAlignment = Enum.TextXAlignment.Left}, h)
+	    local line = new("Frame", {Position = UDim2.new(0, 14, 1, -2), Size = UDim2.new(1, -14, 0, 1), BorderSizePixel = 0,
+	        BackgroundColor3 = blue}, h)
+	    new("UIGradient", {Transparency = NumberSequence.new(0.3, 1)}, line)
+	end
+
+	local cam = workspace.CurrentCamera
+	local fit = math.min(1, cam.ViewportSize.Y / 470)
+	local main = new("Frame", {Size = UDim2.fromOffset(320, 420), Position = UDim2.new(0, 84, 0.5, -210 * fit),
+	    BackgroundColor3 = white, BackgroundTransparency = 0.04, BorderSizePixel = 0, Active = true}, gui)
+	round(main, 18)
+	gradient(main, Color3.fromRGB(14, 14, 18), dark, 90)
+	local edge = new("UIStroke", {Color = white, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, main)
+	gradient(edge, sky, blue, 60)
+	local scale = new("UIScale", {Scale = fit}, main)
+
+	-- header (also the drag handle)
+	local title = new("Frame", {Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, Active = true}, main)
+	local function heading(text, y, h, color, font, textSize)
+	    new("TextLabel", {Text = text, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -100, 0, h),
+	        BackgroundTransparency = 1, TextColor3 = color, Font = font, TextSize = textSize,
+	        TextXAlignment = Enum.TextXAlignment.Left}, title)
+	end
+	heading("Environment", 10, 22, white, Enum.Font.GothamBold, 18)
+	heading("Press L to hide / show", 31, 16, muted, Enum.Font.Gotham, 11)
+
+	local function setOpen(v)
+	    main.Visible = v
+	end
+
+	local close = button("X", UDim2.fromOffset(28, 28), UDim2.new(1, -40, 0, 14), title, function() setOpen(false) end)
+	close.Font, close.ZIndex = Enum.Font.GothamBold, 5
+	local openInput, openStart, openPos
+	local openDragged = false
+	local opener = button("Shader", UDim2.fromOffset(72, 32), UDim2.new(0, 6, 0.5, -16), gui, function()
+	    if not openDragged then setOpen(not main.Visible) end -- a drag is not a click
+	end)
+	opener.BackgroundColor3 = dark
+	opener.Font, opener.TextSize, opener.TextColor3 = Enum.Font.GothamBold, 14, white
+	opener:FindFirstChildOfClass("UIStroke").Color = sky
+
+	-- drag the Shader button
+	opener.InputBegan:Connect(function(i)
+	    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+	        openInput, openStart, openPos, openDragged = i, i.Position, opener.Position, false
+	    end
+	end)
+	table.insert(conns, UIS.InputChanged:Connect(function(i)
+	    if not openInput then return end
+	    local mouse = openInput.UserInputType == Enum.UserInputType.MouseButton1 and i.UserInputType == Enum.UserInputType.MouseMovement
+	    if i ~= openInput and not mouse then return end
+	    local d = i.Position - openStart
+	    if Vector2.new(d.X, d.Y).Magnitude > 6 then openDragged = true end
+	    if openDragged then opener.Position = openPos + UDim2.fromOffset(d.X, d.Y) end
+	end))
+	table.insert(conns, UIS.InputEnded:Connect(function(i)
+	    if openInput and (i == openInput or i.UserInputType == openInput.UserInputType and i.UserInputType == Enum.UserInputType.MouseButton1) then
+	        openInput = nil
+	    end
+	end))
+
+	local tabBar = new("Frame", {Position = UDim2.fromOffset(12, 58), Size = UDim2.new(1, -24, 0, 36), BorderSizePixel = 0,
+	    BackgroundColor3 = Color3.fromRGB(8, 8, 11)}, main)
+	round(tabBar, 12)
+	stroke(tabBar, 0.8)
+
+	local pages, tabs = {}, {}
+	local function page(name, i)
+	    local p = new("ScrollingFrame", {Size = UDim2.new(1, -16, 1, -108), Position = UDim2.fromOffset(8, 100),
+	        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = blue, Visible = false,
+	        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, main)
+	    new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, p)
+	    new("UIPadding", {PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingBottom = UDim.new(0, 6)}, p)
+	    pages[name] = p
+	    local tab
+	    tab = button(name, UDim2.fromOffset(96, 28), UDim2.fromOffset(16 + (i - 1) * 96, 62), main, function()
+	        for n, f in pairs(pages) do f.Visible = n == name end
+	        for _, t in ipairs(tabs) do
+	            tween(t, 0.2, {BackgroundTransparency = t == tab and 0 or 1, TextColor3 = t == tab and white or muted})
+	        end
+	    end)
+	    tab.BackgroundColor3 = blue
+	    tab.Font = Enum.Font.GothamBold
+	    tab.BackgroundTransparency = name == "Tune" and 0 or 1
+	    tab.TextColor3 = name == "Tune" and white or muted
+	    table.insert(tabs, tab)
+	    return p
+	end
+	local skies, special, tune = page("Skies", 1), page("Special", 2), page("Tune", 3)
+	tune.Visible = true
+
+
+	local sliders, dragging = {}, nil
+	local zones, order, box = {}, 0, nil
+	local function zone(name)
+	    if not zones[name] then
+	        order += 2
+	        section(name, tune, order)
+	        local f = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	            BackgroundTransparency = 1, LayoutOrder = order + 1}, tune)
+	        new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, f)
+	        zones[name] = f
+	    end
+	    box = zones[name]
+	end
+	local function slider(name, min, max, default, percent, apply)
+	    local row = new("Frame", {Size = UDim2.new(1, -8, 0, 56), BackgroundColor3 = Color3.fromRGB(11, 11, 15),
+	        BorderSizePixel = 0, LayoutOrder = #box:GetChildren()}, box)
+	    round(row, 12)
+	    stroke(row, 0.6)
+	    local function label(x, w)
+	        return new("TextLabel", {Position = UDim2.fromOffset(x, 6), Size = UDim2.fromOffset(w, 22), BackgroundTransparency = 1,
+	            TextColor3 = white, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left}, row)
+	    end
+	    label(14, 130).Text = name
+	    local value = label(178, 58)
+	    value.TextColor3, value.Font = sky, Enum.Font.GothamBold
+	    value.TextXAlignment = Enum.TextXAlignment.Right
+	    local track = new("TextButton", {Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(16, 32),
+	        Size = UDim2.new(1, -32, 0, 18), BackgroundTransparency = 1}, row)
+	    local line = new("Frame", {Position = UDim2.new(0, 0, 0.5, -3), Size = UDim2.new(1, 0, 0, 6),
+	        BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(30, 32, 40)}, track)
+	    round(line, 3)
+	    local fill = new("Frame", {Size = UDim2.fromScale(0, 1), BorderSizePixel = 0, BackgroundColor3 = white}, line)
+	    round(fill, 3)
+	    gradient(fill, blue, sky)
+	    local knob = new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(14, 14), BorderSizePixel = 0,
+	        BackgroundColor3 = white}, line)
+	    round(knob, 7)
+	    new("UIStroke", {Color = blue, Thickness = 3, Transparency = 0.35}, knob)
+	    local current = default
+	    local function set(v)
+	        v = math.clamp(v, min, max)
+	        current = v
+	        knob.Position = UDim2.fromScale((v - min) / (max - min), 0.5)
+	        fill.Size = UDim2.fromScale((v - min) / (max - min), 1)
+	        value.Text = percent == "int" and tostring(math.floor(v + 0.5)) or percent and string.format("%d%%", math.floor(v * 100 + 0.5)) or string.format("%+.2f", v)
+	        apply(v)
+	    end
+	    local function drag(x)
+	        set(min + (max - min) * math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1))
+	    end
+	    track.InputBegan:Connect(function(i)
+	        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+	            dragging = drag
+	            tune.ScrollingEnabled = false
+	            drag(i.Position.X)
+	        end
+	    end)
+	    local reset = button("↺", UDim2.fromOffset(26, 20), UDim2.new(1, -36, 0, 7), row, function() set(default) end)
+	    reset.TextColor3, reset.TextSize = muted, 15
+	    sliders[name] = {set = set, default = default, get = function() return current end}
+	    set(default)
+	end
+
+	zone("Light")
+	slider("Brightness", 0, 4, 1, true, function(v) Lighting.Brightness = base.Brightness * v end)
+	slider("Exposure", -3, 3, 0, false, function(v) Lighting.ExposureCompensation = base.Exposure + v end)
+
+
+	local amb, out = Lighting.Ambient, Lighting.OutdoorAmbient
+	slider("Shadow Light", -1, 1, 0, false, function(v)
+	    local to, a = v > 0 and white or Color3.new(), math.abs(v)
+	    Lighting.Ambient = amb:Lerp(to, a)
+	    Lighting.OutdoorAmbient = out:Lerp(to, a)
+	end)
+
+
+	for _, e in ipairs(Lighting:GetChildren()) do
+	    if e:IsA("BloomEffect") and e ~= bloom and e.Enabled then
+	        e.Enabled = false
+	        table.insert(mapBlooms, e)
+	    end
+	end
+	zone("Bloom")
+	local power, size, start = 0.15, 16, 2
+	local function applyBloom()
+	    if bloom.Parent ~= Lighting then -- the map removed it: make a new one
+	        bloom = effect("BloomEffect", {})
+	    end
+	    -- when other sliders make the picture brighter, hold bloom back so it does not blow out
+	    local exposure = math.max(0, Lighting.ExposureCompensation - base.Exposure)
+	    local bright = sliders.Brightness and math.max(0, sliders.Brightness.get() - 1) or 0
+	    local sun = sliders["Sun Glow"] and sliders["Sun Glow"].get() or 0
+	    bloom.Intensity = power / (1 + exposure + bright * 0.3)
+	    bloom.Size = size
+	    bloom.Threshold = start + exposure * 0.6 + bright * 0.2 + sun * 0.2
+	    bloom.Enabled = power > 0
+	end
+	slider("Bloom Power", 0, 3, power, false, function(v) power = v; applyBloom() end)
+	slider("Bloom Size", 0, 56, size, "int", function(v) size = v; applyBloom() end)
+	slider("Bloom Start", 0, 4, start, false, function(v) start = v; applyBloom() end) -- higher = only very bright things glow
+
+	-- keep only our bloom active, even if the map adds or re-enables its own
+	table.insert(conns, game:GetService("RunService").RenderStepped:Connect(function()
+	    for _, place in ipairs({Lighting, workspace.CurrentCamera}) do
+	        for _, e in ipairs(place:GetChildren()) do
+	            if e:IsA("BloomEffect") and e ~= bloom and e.Enabled then
+	                if not table.find(mapBlooms, e) then table.insert(mapBlooms, e) end
+	                e.Enabled = false
+	            end
+	        end
+	    end
+	    applyBloom()
+	end))
+
+	local lights = {}
+	for _, o in ipairs(workspace:GetDescendants()) do
+	    if o:IsA("Light") then lights[o] = o.Brightness end
+	end
+	zone("Light")
+	slider("Lamp Light", 0, 5, 1, true, function(v)
+	    for l, b in pairs(lights) do l.Brightness = b * v end
+	end)
+
+
+	local spec, diff = Lighting.EnvironmentSpecularScale, Lighting.EnvironmentDiffuseScale
+	zone("Shine")
+	slider("Reflection", 0, 1, spec, true, function(v) Lighting.EnvironmentSpecularScale = v end)
+	slider("Sky Bounce", 0, 1, diff, true, function(v) Lighting.EnvironmentDiffuseScale = v end)
+
+	local swatches = {
+	    Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 150, 50), Color3.fromRGB(255, 225, 80),
+	    Color3.fromRGB(90, 220, 110), Color3.fromRGB(90, 200, 255), Color3.fromRGB(60, 100, 255), Color3.fromRGB(170, 100, 255),
+	    Color3.fromRGB(255, 160, 210), Color3.fromRGB(30, 35, 60),
+	}
+	local function rgb(prefix, default, get, apply)
+	    local parent = box
+	    local head = button("", UDim2.new(1, -8, 0, 34), UDim2.new(), parent, function() end)
+	    head.LayoutOrder = #parent:GetChildren()
+	    local preview = new("Frame", {Size = UDim2.fromOffset(34, 20), Position = UDim2.new(1, -42, 0.5, -10),
+	        BackgroundColor3 = default}, head)
+	    round(preview, 6)
+	    local panel = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	        BackgroundTransparency = 1, Visible = false, LayoutOrder = #parent:GetChildren()}, parent)
+	    new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, panel)
+	    local function title()
+	        head.Text = (panel.Visible and "▼  " or "▶  ") .. prefix .. " Color"
+	    end
+	    title()
+	    head.Activated:Connect(function()
+	        panel.Visible = not panel.Visible
+	        title()
+	    end)
+	    local grid = new("Frame", {Size = UDim2.new(1, -8, 0, 64), BackgroundTransparency = 1, LayoutOrder = 0}, panel)
+	    new("UIGridLayout", {CellSize = UDim2.fromOffset(44, 28), CellPadding = UDim2.fromOffset(6, 6)}, grid)
+	    for _, color in ipairs(swatches) do
+	        local b = button("", UDim2.new(), UDim2.new(), grid, function()
+	            for _, ch in ipairs({"R", "G", "B"}) do sliders[prefix .. " " .. ch].set(color[ch] * 255) end
+	        end)
+	        b.BackgroundColor3 = color
+	    end
+	    box = panel
+	    for _, ch in ipairs({"R", "G", "B"}) do
+	        slider(prefix .. " " .. ch, 0, 255, default[ch] * 255, "int", function(v)
+	            local c = get()
+	            local t = {R = c.R, G = c.G, B = c.B}
+	            t[ch] = v / 255
+	            local result = Color3.new(t.R, t.G, t.B)
+	            preview.BackgroundColor3 = result
+	            apply(result)
+	        end)
+	    end
+	    box = parent
+	end
+	local shift = Lighting.ColorShift_Top
+
+
+	local orig = {
+	    Density = atm and atm.Density or 0,
+	    Haze = atm and atm.Haze or 0,
+	    Glare = atm and atm.Glare or 0,
+	    Color = atm and atm.Color or Color3.fromRGB(199, 199, 199),
+	}
+	local function fog(key, v)
+	    if not atm then
+	        if v == orig[key] then return end
+	        atm = effect("Atmosphere", {Density = 0, Color = orig.Color})
+	    end
+	    atm[key] = v
+	end
+	zone("Fog")
+	local decay = atm and atm.Decay
+	rgb("Fog", orig.Color, function() return atm and atm.Color or orig.Color end, function(c)
+	    fog("Color", c)
+	    if atm then atm.Decay = (c == orig.Color and decay) or c end
+	end)
+
+	zone("Time")
+	slider("Time", 0, 24, base.ClockTime, false, function(v) Lighting.ClockTime = v end)
+	zone("Color")
+	local warmTint, refreshSun = white, nil
+	slider("Color Warmth", -1, 1, 0, false, function(v)
+	    warmTint = white:Lerp(v > 0 and Color3.fromRGB(255, 190, 130) or Color3.fromRGB(150, 190, 255), math.abs(v))
+	    cc.TintColor = warmTint
+	    if refreshSun then refreshSun() end
+	end)
+	slider("Saturation", -1, 1, 0, false, function(v) cc.Saturation = v end)
+	slider("Contrast", -0.5, 0.5, 0, false, function(v) cc.Contrast = v end)
+	slider("Soft Blur", 0, 1, 0, true, function(v) blur.Size = 20 * v end)
+
+
+	local fogStart, fogEnd, fogColor = Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor
+	local nearFog = 0
+	local function updateFog()
+	    if nearFog > 0 then
+	        if atm then atm.Parent = nil end
+	        Lighting.FogStart = 0
+	        Lighting.FogEnd = 30 * (20000 / 30) ^ (1 - nearFog) -- low values = very thin
+	        Lighting.FogColor = Color3.fromRGB(sliders["Fog R"].get(), sliders["Fog G"].get(), sliders["Fog B"].get())
+	    else
+	        if atm then atm.Parent = Lighting end
+	        Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = fogStart, fogEnd, fogColor
+	    end
+	end
+	zone("Fog")
+	slider("Game Fog", 0, 1, 0, true, function(v) nearFog = v; updateFog() end)
+	table.insert(conns, game:GetService("RunService").Heartbeat:Connect(function()
+	    if nearFog > 0 then updateFog() end
+	end))
+
+	local sunPower, sunColor = 0, Color3.fromRGB(255, 205, 140)
+	-- winter look: values taken from WinterVisuals
+	local winter = {on = false, sky = true, start = 18, finish = 260, bright = -0.02,
+	    color = Color3.fromRGB(52, 56, 66), tint = Color3.fromRGB(225, 232, 236)}
+	local function updateSun()
+	    local k = math.min(sunPower, 1)
+	    local c = white:Lerp(sunColor, 0.6 * k)
+	    local w = winter.on and winter.tint or white
+	    cc.TintColor = Color3.new(warmTint.R * c.R * w.R, warmTint.G * c.G * w.G, warmTint.B * c.B * w.B)
+	    cc.Brightness = 0.06 * sunPower + (winter.on and winter.bright or 0)
+	    rays.Intensity = 0.2 * sunPower
+	    Lighting.ColorShift_Top = shift:Lerp(sunColor, k)
+	end
+	refreshSun = updateSun
+	zone("Sun")
+	slider("Sun Glow", 0, 1.5, 0.4, true, function(v) sunPower = v; updateSun() end)
+	rgb("Sun", sunColor, function() return sunColor end, function(c) sunColor = c; updateSun() end)
+
+	-- Weather: particles that follow the camera
+	local weather = {}
+	local function emitter(name, height, area, rate, props)
+	    local part = effect("Part", {Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+	        CastShadow = false, Transparency = 1, Size = area})
+	    part.Parent = workspace
+	    local e = new("ParticleEmitter", {Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	        Rate = 0, Enabled = false, EmissionDirection = Enum.NormalId.Bottom, LightInfluence = 0.3}, part)
+	    for k, v in pairs(props) do e[k] = v end
+	    weather[name] = {part = part, e = e, height = height, rate = rate}
+	end
+	local function seq(v) return NumberSequence.new(v) end
+	local function col(r, g, b) return ColorSequence.new(Color3.fromRGB(r, g, b)) end
+	local flat, wide = Vector3.new(90, 1, 90), Vector3.new(60, 14, 60)
+
+	emitter("Rain", 30, flat, 900, {Lifetime = NumberRange.new(0.8, 1), Speed = NumberRange.new(60, 75), Size = seq(0.5),
+	    Squash = seq(2.5), Orientation = Enum.ParticleOrientation.FacingCameraWorldUp, Color = col(185, 205, 255), Transparency = seq(0.25)})
+	emitter("Snow", 20, flat, 350, {Lifetime = NumberRange.new(7, 9), Speed = NumberRange.new(3, 6), Size = seq(0.3),
+	    SpreadAngle = Vector2.new(25, 25), Color = col(255, 255, 255), LightEmission = 0.5})
+	emitter("Leaves", 20, flat, 50, {Lifetime = NumberRange.new(7, 9), Speed = NumberRange.new(3, 5), Size = seq(0.55),
+	    Squash = seq(0.8), SpreadAngle = Vector2.new(35, 35), RotSpeed = NumberRange.new(-180, 180), Color = col(230, 135, 40)})
+	emitter("Petals", 18, flat, 70, {Lifetime = NumberRange.new(8, 10), Speed = NumberRange.new(2, 4), Size = seq(0.4),
+	    Squash = seq(0.5), SpreadAngle = Vector2.new(40, 40), RotSpeed = NumberRange.new(-90, 90), Color = col(255, 170, 205)})
+	local wind = 0
+	zone("Weather")
+	local amount, range = {}, 90
+	local function updateWeather()
+	    for name, w in pairs(weather) do
+	        local v = amount[name] or 0
+	        w.part.Size = Vector3.new(range, 1, range)
+	        w.e.Rate = math.min(w.rate * v * (range / 90) ^ 2, 500)
+	        w.e.Enabled = v > 0
+	    end
+	end
+	slider("Range", 20, 200, range, "int", function(v) range = v; updateWeather() end)
+	for _, name in ipairs({"Rain", "Snow", "Leaves", "Petals"}) do
+	    slider(name, 0, 1, 0, true, function(v) amount[name] = v; updateWeather() end)
+	end
+	for _, set in ipairs({{"Leaf", "Leaves"}, {"Petal", "Petals"}}) do
+	    local e = weather[set[2]].e
+	    local function get() return e.Color.Keypoints[1].Value end
+	    rgb(set[1], get(), get, function(c) e.Color = ColorSequence.new(c) end)
+	end
+
+	-- Fireflies: small yellow glowing balls that wander around
+	local folder = effect("Folder", {Name = "ShaderFireflies"})
+	folder.Parent = workspace
+	local flies, count, glow = {}, 0, 1
+	local lastFly
+	local windDir = Vector3.new(1, 0, 0)
+	local yellow = Color3.fromRGB(255, 220, 70)
+	local function styleFly(f)
+	    f.part.Color = Color3.new():Lerp(yellow, math.clamp(0.4 + glow * 0.3, 0, 1))
+	    f.part.Transparency = math.clamp(0.8 - glow * 0.8, 0, 0.8)
+	    if f.light then f.light.Brightness = glow end
+	end
+	slider("Fireflies", 0, 200, 0, "int", function(v)
+	    count = math.floor(v + 0.5)
+	    while #flies > count do table.remove(flies).part:Destroy() end
+	    while #flies < count do
+	        local p = new("Part", {Shape = Enum.PartType.Ball, Size = Vector3.one * 0.18, Material = Enum.Material.Neon,
+	            Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, folder)
+	        local f = {part = p, seed = math.random() * 1000}
+	        if #flies < 75 and #flies % 5 == 0 then f.light = new("PointLight", {Color = yellow, Range = 6}, p) end
+	        table.insert(flies, f)
+	        styleFly(f)
+	    end
+	end)
+	slider("Firefly Glow", 0, 3, glow, true, function(v)
+	    glow = v
+	    for _, f in ipairs(flies) do styleFly(f) end
+	end)
+	table.insert(conns, game:GetService("RunService").RenderStepped:Connect(function()
+	    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	    if not root then return end
+	    local t, half = os.clock(), range / 2
+	    local dt = math.min(t - (lastFly or t), 0.1)
+	    lastFly = t
+	    for _, f in ipairs(flies) do
+	        local off = f.home and f.home - root.Position
+	        if not off or math.abs(off.X) > half or math.abs(off.Z) > half then
+	            -- left the Range box: respawn (on the upwind side when it is windy)
+	            local x, z = (math.random() - 0.5) * range, (math.random() - 0.5) * range
+	            local v = Vector3.new(x, 0, z)
+	            if off and wind ~= 0 then
+	                local d = windDir * math.sign(wind)
+	                local along = v:Dot(d)
+	                if along > 0 then v -= d * (2 * along) end
+	            end
+	            f.home = root.Position + v + Vector3.new(0, math.random() * 6 - 1, 0)
+	        end
+	        f.home += windDir * (wind * 8 * dt)
+	        f.part.Position = f.home + Vector3.new(math.noise(t * 0.4, f.seed), math.noise(f.seed, t * 0.4) * 0.6,
+	            math.noise(t * 0.4, 0.5, f.seed)) * 8
+	    end
+	end))
+
+	-- Wind: total sideways drift in studs over a particle's lifetime
+	local drift = {Rain = 25, Snow = 30, Leaves = 40, Petals = 40}
+	local angle = 0
+	local function updateWind()
+	    windDir = Vector3.new(math.cos(math.rad(angle)), 0, math.sin(math.rad(angle)))
+	    for name, w in pairs(weather) do
+	        local life = w.e.Lifetime.Max
+	        w.e.Acceleration = windDir * (wind * drift[name] * 2 / life ^ 2)
+	    end
+	end
+	slider("Wind", -1, 1, 0, false, function(v) wind = v; updateWind() end)
+	slider("Wind Direction", 0, 360, 0, "int", function(v) angle = v; updateWind() end)
+	table.insert(conns, game:GetService("RunService").RenderStepped:Connect(function()
+	    local pos = workspace.CurrentCamera.CFrame.Position
+	    for name, w in pairs(weather) do
+	        -- start upwind so the particles still cover the area around you
+	        w.part.CFrame = CFrame.new(pos + Vector3.new(0, w.height, 0) - windDir * (wind * drift[name] / 2))
+	    end
+	end))
+
+	local function resetAll()
+	    for _, s in pairs(sliders) do s.set(s.default) end
+	end
+
+
+	local function item(text, parent, fn)
+	    button(text, UDim2.new(1, -8, 0, 34), UDim2.new(), parent, fn).LayoutOrder = #parent:GetChildren()
+	end
+	local function header(text)
+	    section(text, skies, #skies:GetChildren())
+	end
+	header("Time")
+	for _, s in ipairs({{"Midnight", 0}, {"4 AM", 4}, {"Dawn", 5.8}, {"Sunrise", 6.4}, {"Morning", 8}, {"Late Morning", 10}, {"Noon", 12}, {"Afternoon", 15}, {"Golden Hour", 17}, {"Sunset", 17.8}, {"Dusk", 18.5}, {"Night", 21}}) do
+	    item(s[1], skies, function() sliders.Time.set(s[2]) end)
+	end
+	for _, p in ipairs({
+	    {"Dreamy", {["Sun Glow"] = 1.5, ["Soft Blur"] = 0.12, Saturation = 0.1}},
+	    {"Cinematic", {Contrast = 0.2, Saturation = -0.15, ["Color Warmth"] = 0.2}},
+	    {"Vintage", {["Color Warmth"] = 0.55, Saturation = -0.35}},
+	    {"Black & White", {Saturation = -1, Contrast = 0.15}},
+	}) do
+	    item(p[1], special, function()
+	        for _, n in ipairs({"Sun Glow", "Soft Blur", "Saturation", "Contrast", "Color Warmth"}) do
+	            sliders[n].set(sliders[n].default)
+	        end
+	        for n, v in pairs(p[2]) do sliders[n].set(v) end
+	    end)
+	end
+	item("Bright Wet Look", special, function()
+	    for n, v in pairs({Time = 14, Brightness = 1.2, Saturation = 0.25, Contrast = 0.12, ["Bloom Power"] = 0.25,
+	        ["Soft Blur"] = 0, ["Game Fog"] = 0, Reflection = 1}) do
+	        sliders[n].set(v)
+	    end
+	end)
+	-- Winter (Special tab + Tune settings)
+	do
+	    local skyWalls, hidden, turnedOff = {}, {}, {}
+	    local D = 1000
+	    for _, dir in ipairs({Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis}) do
+	        local w = effect("Part", {Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+	            Material = Enum.Material.SmoothPlastic, Transparency = 1,
+	            Size = Vector3.new(dir.X ~= 0 and 1 or D * 2, dir.Y ~= 0 and 1 or D * 2, dir.Z ~= 0 and 1 or D * 2)})
+	        w.Parent = workspace
+	        skyWalls[w] = dir * D
+	    end
+
+	    local function applyWinter()
+	        if not winter.on then return end
+	        -- an Atmosphere overrides classic fog, so set it aside (put back when winter is off)
+	        for _, e in ipairs(Lighting:GetChildren()) do
+	            if e:IsA("Atmosphere") then
+	                hidden[e] = true
+	                e.Parent = nil
+	            elseif (e:IsA("BlurEffect") or e:IsA("DepthOfFieldEffect")) and e ~= blur and e.Enabled then
+	                turnedOff[e] = true
+	                e.Enabled = false
+	            end
+	        end
+	        Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = winter.color, winter.start, math.max(winter.finish, winter.start + 1)
+	        local v = sliders["Shadow Light"].get()
+	        local to, a = v > 0 and white or Color3.new(), math.abs(v)
+	        Lighting.Ambient = Color3.fromRGB(62, 66, 76):Lerp(to, a)
+	        Lighting.OutdoorAmbient = Color3.fromRGB(68, 73, 86):Lerp(to, a)
+	        Lighting.ClockTime = sliders.Time.get()
+	        Lighting.Brightness = base.Brightness * sliders.Brightness.get()
+	        Lighting.ExposureCompensation = base.Exposure + sliders.Exposure.get()
+	    end
+
+	    local function setWinter(on)
+	        if on == winter.on then return end
+	        winter.on = on
+	        if on then
+	            sliders["Sky Tint"].set(0)
+	            sliders["Game Fog"].set(0)
+	            applyWinter()
+	        else
+	            for e in pairs(hidden) do e.Parent = Lighting end
+	            for e in pairs(turnedOff) do e.Enabled = true end
+	            table.clear(hidden)
+	            table.clear(turnedOff)
+	            updateFog()
+	            sliders["Shadow Light"].set(sliders["Shadow Light"].get())
+	        end
+	        updateSun()
+	    end
+
+	    zone("Winter")
+	    slider("Winter Mode", 0, 1, 0, "int", function(v) setWinter(v >= 0.5) end)
+	    slider("Winter Sky", 0, 1, 1, "int", function(v) winter.sky = v >= 0.5 end)
+	    slider("Winter Fog Start", 0, 300, winter.start, "int", function(v) winter.start = v; applyWinter() end)
+	    slider("Winter Fog End", 50, 3000, winter.finish, "int", function(v) winter.finish = v; applyWinter() end)
+	    slider("Winter Light", -0.3, 0.3, winter.bright, false, function(v) winter.bright = v; updateSun() end)
+	    rgb("Winter", winter.color, function() return winter.color end, function(c) winter.color = c; applyWinter() end)
+	    rgb("Tint", winter.tint, function() return winter.tint end, function(c) winter.tint = c; updateSun() end)
+
+	    table.insert(conns, game:GetService("RunService").Heartbeat:Connect(applyWinter))
+	    table.insert(conns, game:GetService("RunService").RenderStepped:Connect(function()
+	        local pos = workspace.CurrentCamera.CFrame.Position
+	        local show = winter.on and winter.sky
+	        for w, offset in pairs(skyWalls) do
+	            w.Transparency, w.Color = show and 0 or 1, winter.color
+	            w.Position = pos + offset
+	        end
+	    end))
+
+	    local used = {"Time", "Brightness", "Exposure", "Saturation", "Contrast", "Color Warmth", "Sun Glow",
+	        "Soft Blur", "Bloom Power", "Bloom Size", "Bloom Start"}
+	    item("Winter", special, function()
+	        local values = {Time = 14, Exposure = -0.12 - base.Exposure, Saturation = 0.08, Contrast = 0.22,
+	            ["Color Warmth"] = 0, ["Sun Glow"] = 0, ["Soft Blur"] = 0,
+	            ["Bloom Power"] = 1.15, ["Bloom Size"] = 34, ["Bloom Start"] = 0.85,
+	            Brightness = base.Brightness > 0 and 1 / base.Brightness or 1}
+	        for n, v in pairs(values) do sliders[n].set(v) end
+	        sliders["Winter Mode"].set(1)
+	    end)
+	    item("Winter Off", special, function()
+	        sliders["Winter Mode"].set(0)
+	        for _, n in ipairs(used) do sliders[n].set(sliders[n].default) end
+	    end)
+	end
+
+	item("Reset All", special, resetAll)
+
+	-- Clouds (Skies tab)
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	local mapClouds = clouds and {Cover = clouds.Cover, Density = clouds.Density, Color = clouds.Color, Enabled = clouds.Enabled}
+	local function restoreClouds()
+	    if not clouds then return end
+	    if mapClouds then
+	        for k, v in pairs(mapClouds) do clouds[k] = v end
+	    else
+	        clouds:Destroy()
+	        clouds = nil
+	    end
+	end
+	-- Sky Tint: thick haze that colors the far sky, re-applied so the map cannot overwrite it
+	local skyTint, saved = 0, {}
+	local terrain = workspace.Terrain
+	local water = {WaterColor = terrain.WaterColor, WaterReflectance = terrain.WaterReflectance}
+	local function applySky()
+	    if winter.on and skyTint > 0 then return end -- winter mode has its own sky
+	    if skyTint <= 0 then
+	        for a, old in pairs(saved) do
+	            for k, v in pairs(old) do a[k] = v end
+	        end
+	        if next(saved) then
+	            for k, v in pairs(water) do terrain[k] = v end
+	        end
+	        table.clear(saved)
+	        return
+	    end
+	    local a = Lighting:FindFirstChildOfClass("Atmosphere")
+	    if not a then
+	        a = effect("Atmosphere", {Density = 0, Haze = 0, Color = orig.Color})
+	        atm = atm or a
+	    end
+	    saved[a] = saved[a] or {Density = a.Density, Haze = a.Haze, Offset = a.Offset, Glare = a.Glare, Color = a.Color, Decay = a.Decay}
+	    local c = Color3.fromRGB(sliders["Fog R"].get(), sliders["Fog G"].get(), sliders["Fog B"].get())
+	    a.Density, a.Haze, a.Glare = 0.3 + 0.3 * skyTint, 10 * skyTint, 0
+	    a.Offset = skyTint -- distant things take the haze color instead of the blue skybox
+	    a.Color, a.Decay = c, c
+	    -- the sea near the horizon mirrors the blue sky, so tint it too
+	    terrain.WaterColor, terrain.WaterReflectance = c, 0
+	end
+	zone("Fog")
+	slider("Sky Tint", 0, 1, 0, true, function(v) skyTint = v; applySky() end)
+	table.insert(conns, game:GetService("RunService").Heartbeat:Connect(function()
+	    if skyTint > 0 then applySky() end
+	end))
+	local function tintHorizon(color)
+	    for _, ch in ipairs({"R", "G", "B"}) do sliders["Fog " .. ch].set(color[ch] * 255) end
+	end
+	local function setClouds(cover, density, color)
+	    if not clouds or clouds.Parent ~= workspace.Terrain then
+	        clouds = new("Clouds", {}, workspace.Terrain)
+	    end
+	    clouds.Enabled, clouds.Cover, clouds.Density, clouds.Color = true, cover, density, color
+	    sliders["Winter Mode"].set(0)
+	    sliders["Game Fog"].set(0) -- game fog would hide the sky color
+	    sliders["Sky Tint"].set(1)
+	    tintHorizon(color)
+	    applySky()
+	end
+	local function restoreHorizon()
+	    sliders["Sky Tint"].set(0)
+	    tintHorizon(orig.Color)
+	end
+	local rgbc = Color3.fromRGB
+	header("Clouds")
+	for _, c in ipairs({
+	    {"Clouds: Fair", 0.45, 0.35, rgbc(255, 255, 255)},
+	    {"Clouds: Fluffy", 0.65, 0.6, rgbc(250, 250, 255)},
+	    {"Clouds: Overcast", 0.9, 0.5, rgbc(185, 190, 200)},
+	    {"Clouds: Grey", 0.95, 0.6, rgbc(145, 148, 155)},
+	    {"Clouds: Rainy", 0.9, 0.7, rgbc(110, 120, 140)},
+	    {"Clouds: Storm", 1, 0.9, rgbc(60, 65, 80)},
+	    {"Clouds: Snowy", 0.92, 0.45, rgbc(220, 228, 240)},
+	    {"Clouds: Pink Sunset", 0.6, 0.45, rgbc(255, 165, 185)},
+	    {"Clouds: Night", 0.55, 0.4, rgbc(80, 90, 140)},
+	}) do
+	    item(c[1], skies, function() setClouds(c[2], c[3], c[4]) end)
+	end
+	item("Clouds: Map Default", skies, function()
+	    restoreClouds()
+	    restoreHorizon()
+	end)
+
+
+	-- L = hide / show the whole UI, including the Shader button
+	table.insert(conns, UIS.InputBegan:Connect(function(i)
+	    if i.KeyCode == Enum.KeyCode.L and not UIS:GetFocusedTextBox() then
+	        gui.Enabled = not gui.Enabled
+	        openInput = nil
+	        dragging = nil
+	        tune.ScrollingEnabled = true
+	    end
+	end))
+
+	local moveFrom, startPos
+	table.insert(conns, gui:GetPropertyChangedSignal("Enabled"):Connect(function() moveFrom = nil end))
+	title.InputBegan:Connect(function(i)
+	    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+	        moveFrom, startPos = i.Position, main.Position
+	    end
+	end)
+	table.insert(conns, UIS.InputChanged:Connect(function(i)
+	    if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+	    if dragging then
+	        dragging(i.Position.X)
+	    elseif moveFrom then
+	        local d = i.Position - moveFrom
+	        main.Position = startPos + UDim2.fromOffset(d.X, d.Y)
+	    end
+	end))
+	table.insert(conns, UIS.InputEnded:Connect(function(i)
+	    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+	        dragging, moveFrom = nil, nil
+	        tune.ScrollingEnabled = true
+	    end
+	end))
+
+	shared.ShaderCleanup = function()
+	    resetAll()
+	    restoreClouds()
+	    restoreHorizon()
+	    Lighting.Ambient, Lighting.OutdoorAmbient = amb, out
+	    Lighting.ColorShift_Top = shift
+	    if atm and decay then atm.Decay = decay end
+	    for _, e in ipairs(mapBlooms) do e.Enabled = true end
+	    for _, c in ipairs(conns) do c:Disconnect() end
+	    for _, e in ipairs(made) do e:Destroy() end
+	    gui:Destroy()
+	end
+	end
+
+	local function setShader(on)
+		if on then
+			runShader()
+		elseif shared.ShaderCleanup then
+			pcall(shared.ShaderCleanup) -- คืนแสงเดิมและลบหน้าต่าง Shader
+			shared.ShaderCleanup = nil
+		end
+	end
+
+	envTab:AddToggle("Shader", false, setShader)
+
+	-- ปิด hub (X) หรือรัน hub ใหม่ ให้ปิด Shader ด้วย
+	game:GetService("Players").LocalPlayer.PlayerGui.MyUI.Destroying:Connect(function()
+		setShader(false)
+	end)
+end
+
 print("MyUI โหลดสำเร็จ")
 end
 
